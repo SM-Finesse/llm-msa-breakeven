@@ -1,0 +1,30 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  secret-check:
+    name: 공개 레포 보안 검사
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: .env 파일이 커밋되지 않았는지
+        run: |
+          found=$(git ls-files | grep -E '(^|/)\.env$|\.env\.[^e]' | grep -v '\.env\.example$' || true)
+          if [ -n "$found" ]; then
+            echo "::error::.env 파일이 커밋됐습니다: $found"
+            exit 1
+          fi
+
+      - name: 내부 IP와 비밀 값 패턴
+        run: |
+          pattern='(192\.168\.[0-9]+\.[0-9]+|10\.[0-9]+\.[0-9]+\.[0-9]+|(password|passwd|secret|token|api[_-]?key)[[:space:]]*[:=][[:space:]]*[^[:space:]$]{4,})'
+          hits=$(git ls-files -z | xargs -0 grep -nIiE "$pattern" -- || true)
+          if [ -n "$hits" ]; then
+            echo "$hits"
+            echo "::error::비밀 값이나 내부 주소로 보이는 줄이 있습니다. README의 보안 규칙을 확인하세요."
+            exit 1
+          fi

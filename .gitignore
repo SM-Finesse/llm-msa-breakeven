@@ -1,0 +1,11 @@
+.env
+*.env
+!.env.example
+build/
+.gradle/
+__pycache__/
+*.pyc
+.idea/
+.vscode/
+*.log
+results/raw/*.tmp
