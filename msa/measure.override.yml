@@ -1,0 +1,56 @@
+# 측정용 덮어쓰기 (초안, 2026-12-19 박덕현)
+#
+# 비교 대상 MSA(commentengine ef8bac2)의 파일은 고치지 않고, 측정 조건 고정 문서 2절의 값만 이 파일로 덮어쓴다.
+# commentengine 체크아웃 폴더에서 COMPOSE_FILE 끝에 이 파일을 붙여 띄운다 (msa/README.md 「측정용으로 띄우기」).
+#
+# 이 파일이 바꾸는 것                     | 측정 조건 고정 문서
+# --------------------------------------|-------------------------------------------
+# Java 컨테이너 힙 -Xms512m -Xmx512m     | 2절 JVM
+# -XX:+ExitOnOutOfMemoryError           | 2절 JVM (S6에서 프로세스가 죽어야 t_down을 잰다)
+# Java 컨테이너 메모리 제한 1g            | 2절 컨테이너
+# 자동 재시작 안 함 (restart: "no")       | 2절 컨테이너. 원래 compose에도 restart가 없지만 명시해 둔다
+# 추적 수집 비율 0                        | 2절 추적
+# 통계 캐시 6시간                         | 2절 캐시
+# 코멘트 캐시 끔 (max-size 0)             | 2절 캐시 — 아래 「주의」를 꼭 읽을 것
+#
+# 주의 1. 코멘트 캐시를 꺼도 "같은 유저 동시 요청 합치기"는 남을 수 있다.
+#   finesse-api LightCommentService 는 Caffeine AsyncCache.get(key, …) 를 쓰고 key 는 "유저명@updated_at" 이다.
+#   진행 중인 계산은 크기 제한으로 쫓겨나지 않으므로, 같은 유저로 동시에 50~400건을 보내면 엔진 호출이 하나로 합쳐질 수 있다.
+#   S3처럼 동시 부하를 거는 측정은 요청마다 다른 측정용 유저를 쓰거나, 시험으로 합쳐지지 않음을 먼저 확인한다.
+#   (확인: 같은 유저로 동시 10건 → test-gen 로그의 /v1/generate 수가 10배가 되는지)
+#
+# 주의 2. 독립 앱(standalone)에도 같은 덮어쓰기를 걸어야 비교가 성립한다. 서비스 이름이 다르면 그 앱용 파일을 따로 둔다.
+
+x-measure-jvm: &measure-jvm
+  JAVA_TOOL_OPTIONS: "-Xms512m -Xmx512m -XX:+ExitOnOutOfMemoryError"
+  MANAGEMENT_TRACING_SAMPLING_PROBABILITY: "0"
+
+services:
+  gateway:
+    mem_limit: 1g
+    restart: "no"
+    environment:
+      <<: *measure-jvm
+
+  comment-engine:
+    mem_limit: 1g
+    restart: "no"
+    environment:
+      <<: *measure-jvm
+
+  finesse-api:
+    mem_limit: 1g
+    restart: "no"
+    environment:
+      <<: *measure-jvm
+      # 코멘트 캐시 끔 (light·heavy). ttl은 그대로 두고 크기를 0으로
+      LIGHT_CACHE_MAXSIZE: "0"
+      HEAVY_CACHE_MAXSIZE: "0"
+
+  tetris-analytics:
+    mem_limit: 1g
+    restart: "no"
+    environment:
+      <<: *measure-jvm
+      # 통계 캐시 6시간 (app.cache.ttl-minutes). 측정 세션보다 길게 → 예열한 통계가 세션 내내 남는다
+      APP_CACHE_TTLMINUTES: "360"
