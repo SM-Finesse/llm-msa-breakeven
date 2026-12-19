@@ -19,3 +19,6 @@
 - 각 서비스 `MaxHeapSize` (`docker compose exec <서비스> java -XX:+PrintFlagsFinal -version`)
 - 비교 대상 MSA 커밋, 독립 앱 커밋
 - 쓴 llm-server (진짜 / 가짜 생성 서버)
+
+`bench/preflight.py`가 위 다섯 가지를 한 번에 모으고, 측정 조건(힙 512MB·메모리 1g·재시작 없음·추적 0·캐시)이 실제 컨테이너에 걸렸는지도 본다.
+보고서 맨 끝의 「매번 기록할 환경」 줄을 그날 「특이 사항」 칸에 붙이고, 보고서 파일 경로를 「결과 파일」 칸에 적는다. 하나라도 실패면 측정하지 않는다.

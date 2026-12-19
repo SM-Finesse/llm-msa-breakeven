@@ -58,6 +58,11 @@ docker info --format "{{.NCPU}}"                      # 측정 조건 기록지�
 ```
 
 - `MaxHeapSize`가 536870912(512MB)이면 덮어쓰기가 들어간 것이다. `Picked up JAVA_TOOL_OPTIONS` 줄이 같이 나오는 게 정상이다.
+- 위 확인과 측정 일지의 「매번 기록할 환경」은 `bench/preflight.py`가 한 번에 한다 (Java 서비스 4개 힙·메모리·재시작·추적·캐시, 통계·코멘트 한 번씩):
+
+  ```powershell
+  python ..\llm-msa-breakeven\bench\preflight.py --workdir . --version msa --pc pc24 --out ..\llm-msa-breakeven\results\raw\2026-12-22_pc24_msa_preflight.md
+  ```
 - 서비스 헬스는 관리 포트(4004)라 밖에서 안 보인다. `docker compose ps`의 healthy만 본다.
 
 ### 1-4. 요청 한 번 보내 보기

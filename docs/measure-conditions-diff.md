@@ -25,5 +25,5 @@
 
 ## 확인 필요
 
-1. **같은 유저 동시 요청 합치기.** `LightCommentService`는 Caffeine `AsyncCache.get(key, …)`를 쓰고 key는 `유저명@updated_at`이다. 진행 중인 계산은 크기 0이어도 남아 있어, 같은 유저로 동시에 보낸 요청이 엔진 호출 하나로 합쳐질 수 있다. 측정 PC에서 같은 유저로 동시 10건을 보내 test-gen 로그의 `/v1/generate` 수를 세어 확인한다. 합쳐지면 S3는 요청마다 다른 측정용 유저를 쓴다.
+1. **같은 유저 동시 요청 합치기.** `LightCommentService`는 Caffeine `AsyncCache.get(key, …)`를 쓰고 key는 `유저명@updated_at`이다. 진행 중인 계산은 크기 0이어도 남아 있어, 같은 유저로 동시에 보낸 요청이 엔진 호출 하나로 합쳐질 수 있다. 측정 PC에서 `bench/coalesce_probe.py`로 확인한다: 같은 유저로 동시 10건을 보내 comment-engine 로그의 생성 시도 수를 센다 (test-gen 지연 1초로). test-gen 로그만 세면 안 된다 — 엔진은 생성 서버마다 한 자리(`ServerGate`)라, 합쳐지지 않은 요청도 줄에서 마감되면 test-gen에 닿지 않아 합쳐진 것처럼 보인다. 합쳐지면 S3는 요청마다 다른 측정용 유저를 쓴다.
 2. **test-gen `BUSY_LOCK=1`.** 실제 llm-server처럼 겹치면 503을 준다. 엔진 `ServerGate`가 서버당 1자리라 보통은 겹치지 않지만, S3 고부하에서 503 우회가 생기는지 로그로 본다.
