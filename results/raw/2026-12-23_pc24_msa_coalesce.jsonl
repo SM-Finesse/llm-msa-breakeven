@@ -1,0 +1,1 @@
+{"timestamp": "2026-12-23T11:38:50.981+00:00", "version": "msa", "path": "/api/v1/comment/T1?scope=light", "test_gen_delay_ms": 1000, "single_first": 12, "single": 12, "concurrent_n": 25, "concurrent": 12, "statuses": {"200": 25}, "test_gen_kinds": {"200": 12}, "verdict": "merged"}
