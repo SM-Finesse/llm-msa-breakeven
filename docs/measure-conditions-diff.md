@@ -19,7 +19,7 @@
 
 | 필요한 것 | 측정 조건 문서 | `ef8bac2` 상태 |
 |---|---|---|
-| S4 「시험 서버 MODE=error」 | 4절 | test-gen에 `MODE` 없음. 있는 것은 `TEXT`, `DELAY_MS`, `FAIL_RATE`(503), `BUSY_LOCK`. `FAIL_RATE=100`으로 대신할지, 오류 모드를 `[measure]`로 더할지 정해야 함 |
+| S4 「시험 서버 MODE=error」 | 4절 | test-gen에 `MODE` 없음. 있는 것은 `TEXT`, `DELAY_MS`, `FAIL_RATE`(503), `BUSY_LOCK`. 엔진은 503과 다른 5xx를 똑같이 처리하므로(`GenerationClient`, 12/23 확인) `FAIL_RATE=100` 권장. 위성훈 확인 대기 |
 | S6 메모리 고갈 주입 (`@Profile("fault")`) | 4절 | 없음 (정한비 `[measure]` 예정) |
 | llm-server seed, 칩 난수 시드, 엔진 프롬프트 로그 | 1절 같은 기능 확인 | 없음 (윤세연 `[measure]` 예정) |
 
