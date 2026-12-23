@@ -9,6 +9,7 @@
 
 | 태그 | 레포 | 커밋 | 찍은 날 | 찍은 사람 | 무엇을 고정하나 / 사유 | 영향 항목 (재태그일 때) | 이전 태그 |
 |---|---|---|---|---|---|---|---|
+| `h1-chess-before` | commentengine | `ef8bac2` | 12/23 | 박덕현 | RQ1 기준점 (Java 체스 칩 시작 전). `fix/defense-desc`는 `h1-chess-done`까지 병합 보류 | — | — |
 
 ## 찍을 예정 (아직 없음)
 
@@ -16,10 +17,9 @@
 
 | 태그 | 레포 | 찍는 때 | 막힌 것 |
 |---|---|---|---|
-| `h1-chess-before` | commentengine | Java 체스 칩 작업 시작 전 (`ef8bac2`, README 고정 커밋과 같음) | 병합 안 된 `fix/defense-desc`를 태그 전에 넣을지 뺄지 |
 | `h1-chess-done` | commentengine | Java 체스 칩 완료 | 구현 |
 | `paper-msa` | commentengine | 측정 대상 MSA 고정 | 구현 완료 |
-| `paper-mono` | 미정 (`docs/handover-infra.md` 6절 결정 1) | 측정 대상 독립 앱 고정 | 독립 앱 |
+| `paper-mono` | commentengine | 측정 대상 독립 앱 고정 | 독립 앱 |
 
 ## 확인하는 명령
 

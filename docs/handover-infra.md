@@ -6,7 +6,7 @@
 작업안내가 요구한 다섯 가지(실행 절차, 시험 서버 모드 전환, S6 주입, 수동 재시작, 재태그)를 적는다.
 명령은 측정 PC의 PowerShell 기준이고, 같은 줄이 Git Bash에서도 돈다. **실제 서버 주소는 이 레포에 적지 않는다** (공개 레포). 주소 대신 `<11번 주소>`처럼 쓴다.
 
-> ⚠️ 12/19 현재 학교 PC(10번, 24번)는 12/13부터 오프라인이라 아래 절차를 측정 PC에서 직접 돌려 보지 못했다. 파일과 설정을 읽고 쓴 것이고, `docker compose config`로 설정이 합쳐지는 것만 확인했다. 12/22 학교 방문 때 실제로 돌려 보고 고친다.
+> ⚠️ 학교 PC는 12/13부터 오프라인이었고, 12/22 방문도 출입이 안 돼 무산됐다. 12/23에 24번이 다시 켜져 세팅을 시작했다. 아래 절차는 아직 측정 PC에서 끝까지 돌려 보지 못했고, 파일과 설정을 읽고 쓴 것이다 (`docker compose config`로 설정이 합쳐지는 것만 확인). 24번에서 `bench/preflight.py`가 통과하면 이 경고를 지운다.
 
 ---
 
@@ -118,7 +118,8 @@ docker compose up -d comment-engine
 ```
 
 - 바꾸기 전에 11·13번을 **운영 요청 차단** 상태로 둔다 (측정 조건 5절, 윤세연 담당). 운영 모놀리식과 GPU를 다투면 값이 흔들린다.
-- `e2e/test-gen/compose.yml` 주석: 11·13번 llm-server 잠금 수정(LLM 지침 11/24 2절) 전에는 바꾸지 않는다.
+- `e2e/test-gen/compose.yml` 주석의 「11·13번 llm-server 잠금 수정 전에는 바꾸지 않는다」는 풀렸다. 잠금 수정은 11/30 Finesse main(`7f817cf`)에 들어갔고, 12/9 두 서버 모두 그 버전으로 도는 것을 확인했다 (윤세연, 12/23 회신).
+- 실제 LLM 30회 전에 llm-server seed 칸(Finesse `measure/llm-seed` 브랜치)이 main에 병합돼 11·13번에 반영돼 있어야 한다. 반영한 커밋을 측정 일지에 적는다.
 
 ---
 
@@ -196,13 +197,16 @@ git show paper-msa-r2 --stat               # 찍힌 커밋 확인
 
 | # | 내용 | 이유 |
 |---|---|---|
-| 1 | 독립 앱과 태그를 어느 레포에 두는가 | 연구계획서·작업 규칙은 commentengine의 `standalone/`, 이 레포도 `standalone/`이 있음. RQ1은 경로별 diff로 세므로 하나로 정해야 함 |
-| 2 | 12/20·12/25~29 측정 일정이 유효한가 | 이 레포 README는 화요일만(12/22, 12/29…), 출입 카드 권한도 빠짐 (12/16) |
+| 1 | ~~독립 앱과 태그를 어느 레포에 두는가~~ | 정함 (12/23): 연구계획서대로 commentengine. `[measure]` 커밋도 commentengine에 영역 접두어와 함께 (`[measure][engine]` 등). llm-server seed만 Finesse 레포 |
+| 2 | 측정 일정을 언제로 다시 잡는가 | 12/20 시범·12/22 방문 무산. 구현이 시작되지 않아 연구계획서의 12/24 구현 재개안(보고 1/15)에 해당 (12/23) |
 | 3 | S4를 `FAIL_RATE=100`으로 대신할지 | test-gen에 오류 모드 없음 |
 | 4 | S3 동시 부하에 측정용 유저를 몇 명 쓸지 | 같은 유저 동시 요청이 합쳐질 수 있음 (`docs/measure-conditions-diff.md` 확인 필요 1) |
 | 5 | gateway 경로별 응답 제한(heavy 120초 등)을 둘지 | 지금은 전역 60초뿐 |
 
-## 7. `h1-chess-before` 상태 (12/19 확인)
+## 7. `h1-chess-before` 상태 (12/19 확인, 12/23 재확인)
+
+- **12/23 `ef8bac2`에 찍음** (`docs/tag-log.md`). `fix/defense-desc`는 `h1-chess-done`까지 병합하지 않는다.
+- 레포 이름이 `CommentEngine`으로 바뀌어 옛 주소는 넘겨 준다. 받아 둔 곳에서는 `git remote set-url origin https://github.com/SM-Finesse/CommentEngine.git`
 
 - commentengine에 태그가 하나도 없다 (`git tag` 빈 결과).
 - main은 `ef8bac2`(12/06)에서 움직이지 않았고, Java 체스 칩 커밋은 아직 없다. Python 체스 칩(11/30~12/3)은 이미 main에 있다.
