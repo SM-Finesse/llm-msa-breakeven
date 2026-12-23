@@ -45,11 +45,11 @@ python -I -m unittest discover -s bench/tests -v
 
 12/20: `preflight.py`·`coalesce_probe.py` 시험을 더해 26개 통과 (Python 3.11·3.13). PR마다 CI 「bench 시험」 잡이 같은 명령을 돌린다.
 12/19: 12개 시험 통과. 통계 함수(분위수, Mann-Whitney U·p, Hodges-Lehmann)는 numpy·scipy 결과와 같음을 따로 확인했다.
-**실제 MSA에 붙여 돌린 적은 아직 없다** (학교 PC 오프라인). 측정 PC에서 처음 돌릴 때 10회 정도로 먼저 확인한다.
+12/23: pc24에서 `preflight.py` 통과, `coalesce_probe.py` 판정 merged. 다른 스크립트는 실제 MSA에 아직 안 붙였다. 처음 돌릴 때 10회 정도로 먼저 확인한다.
 
 ## 아직 정할 것
 
-- S3 동시 부하: 같은 유저 동시 요청이 합쳐질 수 있다 (`docs/measure-conditions-diff.md` 확인 필요 1). 측정 PC에서 `coalesce_probe.py`로 확인하기 전까지는 `--users`에 여러 명을 준다.
+- S3 동시 부하: 같은 유저 동시 요청은 **합쳐진다** (12/23 잠정, 측정용 유저로 재확인 필요, `docs/measure-conditions-diff.md` 확인 필요 1). 거는 방법은 위성훈 결정 대기.
 - `h2_fault.py` 복구 판정: 지금은 코멘트 경로의 첫 2xx. 대체 문장 200과 정상 문장 200을 가르는 기준이 정해지면 고친다.
 - S4 「MODE=error」: test-gen에 없음 (`docs/handover-infra.md` 2절).
 - 체스(분야 2)의 경로: Java 체스 칩이 생기면 `/chess/api/...` 경로를 정해 넣는다.

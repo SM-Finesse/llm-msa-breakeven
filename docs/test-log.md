@@ -17,3 +17,5 @@ python ..\llm-msa-breakeven\bench\preflight.py --workdir . --version msa --skip-
 
 | 일시 | 구조 | 커밋 | 단계 | 기동 | 기능 | 점검 파일 | 기록 |
 |---|---|---|---|---|---|---|---|
+| 12/23 20:36 | msa | ef8bac2 (h1-chess-before) | 측정 PC 첫 기동 | 실패 | 건너뜀 | (덮어씀) | 박덕현 — 2주 전 체스 컨테이너(exited)가 남아 있었음. `docker rm` 후 다시 |
+| 12/23 20:38 | msa | ef8bac2 (h1-chess-before) | 측정 PC 첫 기동 | 통과 | 통과 | 2026-12-23_pc24_msa_preflight.md | 박덕현 |
