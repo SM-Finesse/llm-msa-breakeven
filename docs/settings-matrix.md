@@ -37,7 +37,15 @@
 | CPU 제한 (`cpus`) | 없음 | | |
 | JVM 힙 설정 | 없음 (기본값: 계산상 512m 컨테이너 약 127MB, 768m 약 192MB, **실측 필요**) | | |
 | 메모리 제한 | gateway 512m, zipkin 1024m, select-screen 64m, 엔진 512m, finesse-api 512m, tetris-analytics 768m, 테트리스 화면 128m, chess-api 256m, 체스 화면 64m | | |
-| 측정 PC CPU 코어 수 (docker NCPU) | 측정 PC 정해지면 기록 | | |
+| 측정 PC CPU 코어 수 (docker NCPU) | pc24: 12 (메모리 15.5 GiB, 12/23) | | |
+
+## 캐시 (측정용)
+
+| 항목 | MSA | 독립 앱 | 차이 |
+|---|---|---|---|
+| 코멘트 캐시 크기 | light·heavy 0 (`LIGHT_CACHE_MAXSIZE`, `HEAVY_CACHE_MAXSIZE`, override) | | |
+| 같은 유저 동시 요청 합치기 (`light.cache.coalesce`) | **끔** (`LIGHT_CACHE_COALESCE=false`, override). 스위치는 CommentEngine `[measure][chip-tetris]` 커밋 (12/24 위성훈 결정) | 끔 (테트리스는 이 커밋 뒤에 복사, 체스는 같은 스위치) | |
+| 통계 캐시 | 6시간 (`APP_CACHE_TTLMINUTES=360`) | | |
 
 ## MSA에만 있는 구성 요소 (P6)
 
