@@ -123,13 +123,13 @@ class EndToEndTest(unittest.TestCase):
         self.dir = Path(self.tmp.name)
         users = self.dir / "users.json"
         users.write_text(json.dumps({"T1": "real one", "T2": "real_two"}), encoding="utf-8")
-        os.environ["BENCH_USERS"] = str(users)
+        os.environ["MEASURE_USERS_FILE"] = str(users)
         self.gw = FakeGateway()
 
     def tearDown(self):
         self.gw.close()
         self.tmp.cleanup()
-        os.environ.pop("BENCH_USERS", None)
+        os.environ.pop("MEASURE_USERS_FILE", None)
 
     def run_h3(self, version, set_no, n, out, conc=1):
         with redirect_stdout(io.StringIO()):

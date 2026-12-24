@@ -152,14 +152,14 @@ class Base(unittest.TestCase):
         self.dir = Path(self.tmp.name)
         users = self.dir / "users.json"
         users.write_text(json.dumps({"T1": "real one", "T2": "real_two"}), encoding="utf-8")
-        os.environ["BENCH_USERS"] = str(users)
+        os.environ["MEASURE_USERS_FILE"] = str(users)
         self.stacks: list[FakeStack] = []
 
     def tearDown(self):
         for s in self.stacks:
             s.close()
         self.tmp.cleanup()
-        os.environ.pop("BENCH_USERS", None)
+        os.environ.pop("MEASURE_USERS_FILE", None)
 
     def stack(self, **kw) -> FakeStack:
         s = FakeStack(**kw)

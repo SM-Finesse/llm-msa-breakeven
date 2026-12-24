@@ -5,7 +5,8 @@
 
 측정용 유저:
     실제 유저명은 이 레포에 두지 않는다 (공개 레포). 가명 → 실제 이름 대응표는 JSON 파일 하나로 두고
-    환경 변수 BENCH_USERS 로 경로만 알려 준다. 예: {"T1": "<실제 이름>", "T2": "<실제 이름>"}
+    환경 변수 MEASURE_USERS_FILE 로 경로만 알려 준다. 예: {"T01": "<실제 이름>", "C01": "<실제 이름>"}
+    가명은 테트리스 T01~, 체스 C01~ (12/24 위성훈). 예전 이름 BENCH_USERS 도 읽는다.
     CSV와 화면에는 가명만 나온다. 대응표 파일은 위성훈만 보관한다 (측정 조건 2절).
 
 표준 라이브러리만 쓴다 (측정 PC에 pip 설치를 늘리지 않기 위해). Python 3.11 이상.
@@ -37,10 +38,10 @@ def now_iso() -> str:
 
 
 def load_users(path: str | None = None) -> dict[str, str]:
-    """가명 → 실제 유저명. path 가 없으면 BENCH_USERS 환경 변수."""
-    path = path or os.environ.get("BENCH_USERS")
+    """가명 → 실제 유저명. path 가 없으면 MEASURE_USERS_FILE(예전 이름 BENCH_USERS) 환경 변수."""
+    path = path or os.environ.get("MEASURE_USERS_FILE") or os.environ.get("BENCH_USERS")
     if not path:
-        raise SystemExit("측정용 유저 대응표가 없습니다. BENCH_USERS 환경 변수에 JSON 파일 경로를 주세요.")
+        raise SystemExit("측정용 유저 대응표가 없습니다. MEASURE_USERS_FILE 환경 변수에 JSON 파일 경로를 주세요.")
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     if not isinstance(data, dict) or not data:
         raise SystemExit("대응표는 {\"가명\": \"실제 이름\"} 모양의 JSON 객체여야 합니다.")

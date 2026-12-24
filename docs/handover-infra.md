@@ -200,7 +200,7 @@ git show paper-msa-r2 --stat               # 찍힌 커밋 확인
 | 1 | ~~독립 앱과 태그를 어느 레포에 두는가~~ | 정함 (12/23): 연구계획서대로 commentengine. `[measure]` 커밋도 commentengine에 영역 접두어와 함께 (`[measure][engine]` 등). llm-server seed만 Finesse 레포 |
 | 2 | 측정 일정을 언제로 다시 잡는가 | 12/20 시범·12/22 방문 무산. 구현이 시작되지 않아 연구계획서의 12/24 구현 재개안(보고 1/15)에 해당 (12/23) |
 | 3 | S4를 `FAIL_RATE=100`으로 대신할지 | test-gen에 오류 모드 없음. 12/23 코드 확인: 엔진 `GenerationClient`는 200·422가 아닌 응답(503·500·502 모두)을 똑같이 「다음 서버로, maxAttempts번」 처리한다. 그래서 `FAIL_RATE=100`(전부 503)과 별도 오류 모드의 엔진 동작은 같다 → **코드 추가 없이 `FAIL_RATE=100` 권장** (위성훈 확인 대기) |
-| 4 | S3 동시 부하를 어떻게 걸지 | 12/23 잠정 확인 (점검용 유저 1명): 같은 유저 동시 요청은 엔진 호출 하나로 **합쳐진다** (`docs/measure-conditions-diff.md` 확인 필요 1). 동시 50~400에 유저가 그만큼 필요 |
+| 4 | ~~S3 동시 부하를 어떻게 걸지~~ | 정함 (12/24): 측정 때만 합치기를 끈다 (`light.cache.coalesce=false`, `docs/measure-conditions-diff.md` 확인 필요 1) |
 | 5 | gateway 경로별 응답 제한(heavy 120초 등)을 둘지 | 지금은 전역 60초뿐 |
 
 ## 7. `h1-chess-before` 상태 (12/19 확인, 12/23 재확인)

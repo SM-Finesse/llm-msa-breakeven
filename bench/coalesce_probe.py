@@ -24,7 +24,7 @@
 
 입력
     --workdir         commentengine(또는 독립 앱) 체크아웃. COMPOSE_FILE 을 맞춘 창에서 돌린다
-    --user            측정용 유저 가명 하나 (BENCH_USERS 대응표). 생략하면 첫 번째
+    --user            측정용 유저 가명 하나 (MEASURE_USERS_FILE 대응표). 생략하면 첫 번째
     --n               동시 요청 수 (기본 10. K 의 2배 이하이면 2K+1 로 올린다)
     --engine-service  생성 시도 로그를 남기는 서비스 (MSA: comment-engine, 독립 앱: 엔진을 넣은 앱)
 

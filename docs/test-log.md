@@ -11,7 +11,7 @@ python ..\llm-msa-breakeven\bench\preflight.py --workdir . --version msa --skip-
 ```
 
 - 기동: `docker compose ps`의 모든 서비스가 running/healthy
-- 기능: 측정용 유저로 통계·light 코멘트가 2xx (`BENCH_USERS`가 없으면 「건너뜀」)
+- 기능: 측정용 유저로 통계·light 코멘트가 2xx (`MEASURE_USERS_FILE`이 없으면 「건너뜀」)
 - `--skip-conditions`: 구현 중에는 측정용 덮어쓰기(힙·추적·캐시)를 안 걸었을 수 있어 그 확인을 뺀다
 - 실패면 보고서에 이유가 있다. 고친 뒤 다시 돌려 새 줄을 적는다 (실패 줄도 지우지 않는다)
 

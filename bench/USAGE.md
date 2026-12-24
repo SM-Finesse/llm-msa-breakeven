@@ -16,10 +16,10 @@
 
 ## 측정용 유저
 
-실제 유저명은 이 레포에 두지 않는다. 가명 대응표 JSON을 레포 밖에 두고 경로만 알려 준다. CSV에는 가명만 남는다.
+실제 유저명은 이 레포에 두지 않는다. 가명 대응표 JSON은 위성훈이 측정 PC의 저장소 밖 경로에 두고, 스크립트는 `MEASURE_USERS_FILE`로 읽는다. 가명은 테트리스 `T01~`, 체스 `C01~`. 로그·CSV에는 가명만 남긴다 (시험에 쓴 다른 계정명도 남기지 않는다).
 
 ```powershell
-$env:BENCH_USERS = "C:\finesse-private\bench-users.json"   # {"T1": "<실제 이름>", "T2": "<실제 이름>"}
+$env:MEASURE_USERS_FILE = "<저장소 밖 경로>\measure-users.json"   # {"T01": "<실제 이름>", "C01": "<실제 이름>"}. 파일은 위성훈이 측정 PC에 둔다
 ```
 
 ## 쓰는 순서 (한 세션)
@@ -49,7 +49,7 @@ python -I -m unittest discover -s bench/tests -v
 
 ## 아직 정할 것
 
-- S3 동시 부하: 같은 유저 동시 요청은 **합쳐진다** (12/23 잠정, 측정용 유저로 재확인 필요, `docs/measure-conditions-diff.md` 확인 필요 1). 거는 방법은 위성훈 결정 대기.
+- S3 동시 부하: 측정 때만 합치기를 끈다 (12/24 결정, override `LIGHT_CACHE_COALESCE=false`). CommentEngine에 스위치 커밋이 들어간 뒤 `coalesce_probe.py` 판정이 separate 인지 확인한다. `preflight.py`도 이 환경 변수를 본다.
 - `h2_fault.py` 복구 판정: 지금은 코멘트 경로의 첫 2xx. 대체 문장 200과 정상 문장 200을 가르는 기준이 정해지면 고친다.
 - S4 「MODE=error」: test-gen에 없음 (`docs/handover-infra.md` 2절).
 - 체스(분야 2)의 경로: Java 체스 칩이 생기면 `/chess/api/...` 경로를 정해 넣는다.

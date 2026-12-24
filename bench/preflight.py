@@ -16,7 +16,7 @@
 입력
     --workdir    commentengine(또는 독립 앱) 체크아웃. COMPOSE_FILE 을 맞춘 창에서 돌린다
     --version    msa | mono      --pc   측정 PC 이름 (예: pc24)
-    BENCH_USERS  측정용 유저 대응표 (common.py). 없으면 5를 건너뛴다
+    MEASURE_USERS_FILE  측정용 유저 대응표 (common.py). 없으면 5를 건너뛴다
 
 출력
     화면과 --out 파일(마크다운)에 같은 표. 실제 주소·유저명·환경 변수 전체는 적지 않는다 (공개 레포).
@@ -49,7 +49,7 @@ EXPECT_MEM_BYTES = 1024 * 1024 * 1024
 EXPECT_JAVA_OPTS = ("-Xms512m", "-Xmx512m", "-XX:+ExitOnOutOfMemoryError")
 EXPECT_ENV_ALL = {"MANAGEMENT_TRACING_SAMPLING_PROBABILITY": "0"}
 EXPECT_ENV_BY_SERVICE = {
-    "finesse-api": {"LIGHT_CACHE_MAXSIZE": "0", "HEAVY_CACHE_MAXSIZE": "0"},
+    "finesse-api": {"LIGHT_CACHE_MAXSIZE": "0", "HEAVY_CACHE_MAXSIZE": "0", "LIGHT_CACHE_COALESCE": "false"},
     "tetris-analytics": {"APP_CACHE_TTLMINUTES": "360"},
 }
 TEST_GEN_SERVICE = "test-gen"
@@ -127,7 +127,7 @@ def check_java_service(svc: str, workdir: str | None) -> tuple[list[Check], int 
         if env.get(k) != v:
             problems.append(f"{k}={env.get(k, '(없음)')} (기대 {v})")
     checks = [Check(f"{svc} 조건", FAIL if problems else PASS,
-                    "; ".join(problems) if problems else "메모리 1g, 재시작 no, 추적 0" + (", 캐시" if svc in EXPECT_ENV_BY_SERVICE else ""))]
+                    "; ".join(problems) if problems else "메모리 1g, 재시작 no, 추적 0" + (", 캐시·합치기" if svc == "finesse-api" else ", 캐시" if svc in EXPECT_ENV_BY_SERVICE else ""))]
 
     r = D.compose(["exec", "-T", svc, "java", "-XX:+PrintFlagsFinal", "-version"], workdir)
     heap = D.parse_max_heap(r.text)

@@ -17,7 +17,7 @@
 입력
     --domain-path  부하를 걸 도메인 API (분야=경로, 여러 번). 코멘트 엔드포인트는 넣지 않는다 (「성공」에서 뺌)
     --comment-path 코멘트 응답을 따로 셀 경로 (분야=경로, 여러 번). 복구 시간은 이 경로의 첫 2xx 로 잰다
-    BENCH_USERS    가명 대응표 (common.py)
+    MEASURE_USERS_FILE  가명 대응표 (common.py)
 
 출력
     --out CSV (8절 열) + 같은 이름 .events.json (t0, t_down, 복구 명령 시각, 첫 정상 응답 시각, 복구 시간)

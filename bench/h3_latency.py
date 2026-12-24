@@ -8,7 +8,7 @@
     --base-url   gateway 주소 (측정 PC 안: http://localhost:8080). 측정 스크립트는 측정 PC 안에서 돌린다 (측정 조건 2절)
     --path       부를 경로. {user} 자리에 측정용 유저가 들어간다. 예: "/api/v1/comment/{user}?scope=light"
     --users      쓸 가명 (쉼표). 생략하면 대응표의 전부. 요청마다 돌아가며 쓴다
-    BENCH_USERS  가명 → 실제 이름 JSON 파일 경로 (환경 변수, common.py)
+    MEASURE_USERS_FILE  가명 → 실제 이름 JSON 파일 경로 (환경 변수, common.py)
 
 출력
     --out 의 CSV에 덧붙인다. 열은 측정 조건 8절과 같다.

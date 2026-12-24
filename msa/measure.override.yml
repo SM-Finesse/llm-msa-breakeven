@@ -46,6 +46,9 @@ services:
       # 코멘트 캐시 끔 (light·heavy). ttl은 그대로 두고 크기를 0으로
       LIGHT_CACHE_MAXSIZE: "0"
       HEAVY_CACHE_MAXSIZE: "0"
+      # 같은 유저 동시 요청 합치기 끔 (S3, 12/24 위성훈 결정). CommentEngine [measure] 커밋의 light.cache.coalesce 스위치.
+      # 스위치가 없는 커밋(ef8bac2)에서는 아무 효과가 없다 → coalesce_probe.py 판정이 separate 여야 한다
+      LIGHT_CACHE_COALESCE: "false"
 
   tetris-analytics:
     mem_limit: 1g
