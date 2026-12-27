@@ -204,19 +204,28 @@ class HelpersTest(unittest.TestCase):
         self.assertEqual(CP.engine_attempts(lines), 5)
 
     def test_expectations_match_override(self):
-        """preflight 의 기대값이 msa/measure.override.yml 과 같은지 (한쪽만 고치는 실수 막기)."""
-        y = OVERRIDE.read_text(encoding="utf-8")
-        self.assertIn('JAVA_TOOL_OPTIONS: "' + " ".join(PF.EXPECT_JAVA_OPTS) + '"', y)
-        for k, v in PF.EXPECT_ENV_ALL.items():
-            self.assertIn(f'{k}: "{v}"', y)
-        for svc, kv in PF.EXPECT_ENV_BY_SERVICE.items():
-            self.assertIn(f"\n  {svc}:\n", y)
-            for k, v in kv.items():
-                self.assertIn(f'{k}: "{v}"', y)
-        services = re.findall(r"^  ([a-z-]+):\s*$", y, flags=re.M)
-        self.assertEqual(sorted(services), sorted(PF.JAVA_SERVICES))
-        self.assertEqual(len(re.findall(r"^\s+mem_limit: 1g\s*$", y, flags=re.M)), len(PF.JAVA_SERVICES))
-        self.assertEqual(len(re.findall(r'^\s+restart: "no"\s*$', y, flags=re.M)), len(PF.JAVA_SERVICES))
+        """preflight 의 기대값이 msa·mono 측정 덮어쓰기 파일과 같은지 (한쪽만 고치는 실수 막기)."""
+        for version, path in (("msa", OVERRIDE), ("mono", OVERRIDE.parent.parent / "mono" / "measure.override.yml")):
+            with self.subTest(version=version):
+                y = path.read_text(encoding="utf-8")
+                want = PF.JAVA_SERVICES_BY_VERSION[version]
+                self.assertIn('JAVA_TOOL_OPTIONS: "' + " ".join(PF.EXPECT_JAVA_OPTS) + '"', y)
+                for k, v in PF.EXPECT_ENV_ALL.items():
+                    self.assertIn(f'{k}: "{v}"', y)
+                for svc in want:
+                    for k, v in PF.EXPECT_ENV_BY_SERVICE.get(svc, {}).items():
+                        block = y.split(f"\n  {svc}:\n", 1)[1].split("\n\n", 1)[0]
+                        self.assertIn(f'{k}: "{v}"', block, f"{svc} {k}")
+                services = re.findall(r"^  ([a-z-]+):\s*$", y, flags=re.M)
+                self.assertEqual(sorted(services), sorted(want))
+                self.assertEqual(len(re.findall(r"^\s+mem_limit: 1g\s*$", y, flags=re.M)), len(want))
+                self.assertEqual(len(re.findall(r'^\s+restart: "no"\s*$', y, flags=re.M)), len(want))
+
+    def test_same_values_for_same_role(self):
+        """두 구조에서 같은 역할의 서비스는 같은 측정 값을 받는다 (finesse-api↔tetris-app, chess-api↔chess-app)."""
+        E = PF.EXPECT_ENV_BY_SERVICE
+        self.assertEqual(E["finesse-api"], E["tetris-app"])
+        self.assertEqual(E["chess-api"], E["chess-app"])
 
 
 class PreflightTest(Base):
@@ -233,7 +242,7 @@ class PreflightTest(Base):
         rc, report = self.run_pf(s)
         self.assertEqual(rc, 0, report)
         self.assertIn("**판정: 통과**", report)
-        self.assertIn("MaxHeapSize 512MB 서비스 4/4", report)
+        self.assertIn(f"MaxHeapSize 512MB 서비스 {len(PF.JAVA_SERVICES)}/{len(PF.JAVA_SERVICES)}", report)
         self.assertIn("test-gen", report)
         self.assertIn("/api/v1/stats/T1", report)
         self.assertNotIn("real one", report)          # 보고서에는 가명만

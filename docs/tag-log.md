@@ -10,16 +10,13 @@
 | 태그 | 레포 | 커밋 | 찍은 날 | 찍은 사람 | 무엇을 고정하나 / 사유 | 영향 항목 (재태그일 때) | 이전 태그 |
 |---|---|---|---|---|---|---|---|
 | `h1-chess-before` | commentengine | `ef8bac2` | 12/23 | 박덕현 | RQ1 기준점 (Java 체스 칩 시작 전). `fix/defense-desc`는 `h1-chess-done`까지 병합 보류 | — | — |
+| `h1-chess-done` | CommentEngine | `4cbf487` | 12/27 | 박덕현 | RQ1 끝점. Java 체스 칩(#41)·독립 앱 2개(#41·#42)·측정 계측(#38·#40·#41 S6·#43 복사본 맞춤) 병합 완료. check-copy 두 앱 통과 | — | — |
+| `paper-msa` | CommentEngine | `4cbf487` | 12/27 | 박덕현 | 측정 대상 MSA (본체 + chips/). 시나리오 분기점 | — | — |
+| `paper-mono` | CommentEngine | `4cbf487` | 12/27 | 박덕현 | 측정 대상 독립 앱 (standalone/). `paper-msa`와 같은 커밋 — 한 레포에 두 구조가 같이 있음 | — | — |
 
-## 찍을 예정 (아직 없음)
+## 찍을 예정
 
-찍으면 이 표에서 지우고 위 표에 한 줄 적는다.
-
-| 태그 | 레포 | 찍는 때 | 막힌 것 |
-|---|---|---|---|
-| `h1-chess-done` | commentengine | Java 체스 칩 완료 | 구현 |
-| `paper-msa` | commentengine | 측정 대상 MSA 고정 | 구현 완료 |
-| `paper-mono` | commentengine | 측정 대상 독립 앱 고정 | 독립 앱 |
+없음 (12/27). 재태그가 필요하면 위 규칙대로 `-r2`.
 
 ## 확인하는 명령
 

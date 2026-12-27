@@ -30,7 +30,7 @@
 ```powershell
 git clone https://github.com/SM-Finesse/commentengine.git commentengine
 cd commentengine
-git checkout ef8bac2          # 측정 태그(paper-msa)가 생기면 그 태그로
+git checkout paper-msa        # = paper-mono = 4cbf487 (12/27). 두 구조가 한 커밋에 같이 있다
 git -C ..\llm-msa-breakeven pull
 ```
 
@@ -40,11 +40,17 @@ git -C ..\llm-msa-breakeven pull
 cd commentengine
 .\gradlew build -x test
 
-# 측정용 덮어쓰기를 붙인다 (.env의 COMPOSE_FILE을 고치지 않고 이 창에서만)
-$env:COMPOSE_FILE = "docker-compose.yml:chips/tetris/compose.yml:e2e/test-gen/compose.yml:../llm-msa-breakeven/msa/measure.override.yml"
+# 측정용 덮어쓰기를 붙인다 (.env의 COMPOSE_FILE을 고치지 않고 이 창에서만). 두 칩·두 앱을 다 띄운다
+# MSA
+$env:COMPOSE_FILE = "docker-compose.yml:chips/tetris/compose.yml:chips/chess/compose.yml:e2e/test-gen/compose.yml:../llm-msa-breakeven/msa/measure.override.yml"
+# 독립 앱 (MSA를 내린 뒤에. 같은 경로를 쓰므로 동시에 띄우지 않는다)
+# $env:COMPOSE_FILE = "docker-compose.yml:e2e/test-gen/compose.yml:standalone/tetris/compose.yml:standalone/chess/compose.yml:../llm-msa-breakeven/mono/measure.override.yml"
 docker compose config --quiet   # 설정이 합쳐지는지 먼저 확인 (아무것도 안 나오면 정상)
 docker compose up -d --build
 ```
+
+- 구조를 바꿀 때: `docker compose down` → `$env:COMPOSE_FILE` 바꾸기 → `up -d --build` → 워밍업 다시.
+- 독립 앱으로 띄우면 gateway 헬스에 comment-engine 이 DOWN으로 보인다 (본체 config-repo 에 엔진이 있음). 앱 응답·측정에는 영향 없음, 설정 대조표에 차이로 적음 (12/27).
 
 - 덮어쓰기 경로는 commentengine 폴더 기준이다. 두 레포를 나란히 받았다고 가정했다. 다르면 경로만 바꾼다.
 - PowerShell에서 `:`로 이은 목록이 깨지면 `.env`의 `COMPOSE_PATH_SEPARATOR=:` 줄이 있는지 본다.

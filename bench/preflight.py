@@ -42,15 +42,22 @@ from common import Target, call, check_version, load_users  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
-# msa/measure.override.yml 과 같은 값. 그 파일을 고치면 여기도 고친다 (bench/tests 가 둘이 같은지 본다).
-JAVA_SERVICES = ("gateway", "comment-engine", "finesse-api", "tetris-analytics")
+# msa/measure.override.yml · mono/measure.override.yml 과 같은 값. 그 파일을 고치면 여기도 고친다 (bench/tests 가 본다).
+JAVA_SERVICES_BY_VERSION = {
+    "msa": ("gateway", "comment-engine", "finesse-api", "tetris-analytics", "chess-api"),
+    "mono": ("gateway", "tetris-app", "tetris-analytics", "chess-app"),
+}
+JAVA_SERVICES = JAVA_SERVICES_BY_VERSION["msa"]
 EXPECT_HEAP_BYTES = 512 * 1024 * 1024
 EXPECT_MEM_BYTES = 1024 * 1024 * 1024
 EXPECT_JAVA_OPTS = ("-Xms512m", "-Xmx512m", "-XX:+ExitOnOutOfMemoryError")
 EXPECT_ENV_ALL = {"MANAGEMENT_TRACING_SAMPLING_PROBABILITY": "0"}
 EXPECT_ENV_BY_SERVICE = {
     "finesse-api": {"LIGHT_CACHE_MAXSIZE": "0", "HEAVY_CACHE_MAXSIZE": "0", "LIGHT_CACHE_COALESCE": "false"},
+    "tetris-app": {"LIGHT_CACHE_MAXSIZE": "0", "HEAVY_CACHE_MAXSIZE": "0", "LIGHT_CACHE_COALESCE": "false"},
     "tetris-analytics": {"APP_CACHE_TTLMINUTES": "360"},
+    "chess-api": {"LIGHT_CACHE_MAXSIZE": "0", "LIGHT_CACHE_COALESCE": "false", "CHESS_STATS_CACHE_TTL": "6h"},
+    "chess-app": {"LIGHT_CACHE_MAXSIZE": "0", "LIGHT_CACHE_COALESCE": "false", "CHESS_STATS_CACHE_TTL": "6h"},
 }
 TEST_GEN_SERVICE = "test-gen"
 DEFAULT_SMOKE = ("/api/v1/stats/{user}", "/api/v1/comment/{user}?scope=light")
@@ -127,7 +134,7 @@ def check_java_service(svc: str, workdir: str | None) -> tuple[list[Check], int 
         if env.get(k) != v:
             problems.append(f"{k}={env.get(k, '(없음)')} (기대 {v})")
     checks = [Check(f"{svc} 조건", FAIL if problems else PASS,
-                    "; ".join(problems) if problems else "메모리 1g, 재시작 no, 추적 0" + (", 캐시·합치기" if svc == "finesse-api" else ", 캐시" if svc in EXPECT_ENV_BY_SERVICE else ""))]
+                    "; ".join(problems) if problems else "메모리 1g, 재시작 no, 추적 0" + (", 캐시·합치기" if "LIGHT_CACHE_COALESCE" in EXPECT_ENV_BY_SERVICE.get(svc, {}) else ", 캐시" if svc in EXPECT_ENV_BY_SERVICE else ""))]
 
     r = D.compose(["exec", "-T", svc, "java", "-XX:+PrintFlagsFinal", "-version"], workdir)
     heap = D.parse_max_heap(r.text)
@@ -187,7 +194,7 @@ def parse_args(argv=None):
     p.add_argument("--pc", default="", help="측정 PC 이름 (예: pc24)")
     p.add_argument("--mono-repo", default=None, help="독립 앱 체크아웃 (커밋 기록용, MSA를 잴 때도 적어 둔다)")
     p.add_argument("--msa-repo", default=None, help="MSA 체크아웃 (커밋 기록용, 생략하면 --version msa 일 때 --workdir)")
-    p.add_argument("--java-services", default=",".join(JAVA_SERVICES), help="조건을 볼 Java 서비스 (쉼표)")
+    p.add_argument("--java-services", default=None, help="조건을 볼 Java 서비스 (쉼표). 생략하면 --version 에 맞는 목록")
     p.add_argument("--skip-conditions", action="store_true", help="측정 조건(3)을 보지 않는다 (구현 중 기동 확인용)")
     p.add_argument("--base-url", default="http://localhost:8080")
     p.add_argument("--smoke-path", action="append", default=None, help=f"요청 확인 경로 (여러 번). 기본 {DEFAULT_SMOKE}")
@@ -210,7 +217,8 @@ def main(argv=None) -> int:
     checks += c
 
     heaps: dict[str, int | None] = {}
-    java = [s.strip() for s in a.java_services.split(",") if s.strip()]
+    java = ([s.strip() for s in a.java_services.split(",") if s.strip()] if a.java_services
+            else list(JAVA_SERVICES_BY_VERSION[a.version]))
     if a.skip_conditions:
         checks.append(Check("측정 조건", SKIP, "--skip-conditions"))
     else:

@@ -45,7 +45,9 @@
 |---|---|---|---|
 | 코멘트 캐시 크기 | light·heavy 0 (`LIGHT_CACHE_MAXSIZE`, `HEAVY_CACHE_MAXSIZE`, override) | | |
 | 같은 유저 동시 요청 합치기 (`light.cache.coalesce`) | **끔** (`LIGHT_CACHE_COALESCE=false`, override). 스위치는 CommentEngine `[measure][chip-tetris]` 커밋 (12/24 위성훈 결정) | 끔 (테트리스는 이 커밋 뒤에 복사, 체스는 같은 스위치) | |
-| 통계 캐시 | 6시간 (`APP_CACHE_TTLMINUTES=360`) | | |
+| 통계 캐시 | 6시간 (테트리스 `APP_CACHE_TTLMINUTES=360`, 체스 `CHESS_STATS_CACHE_TTL=6h`) | 같음 (mono override) | 없음 |
+| 측정용 덮어쓰기 파일 | `msa/measure.override.yml` (gateway·comment-engine·finesse-api·tetris-analytics·chess-api) | `mono/measure.override.yml` (gateway·tetris-app·tetris-analytics·chess-app) | 서비스 이름만 다름. 값이 같은지 bench 시험이 확인 |
+| gateway 헬스 | UP | comment-engine DOWN 표시 (본체 config-repo 에 엔진 등록) | 앱 응답·측정 영향 없음 (12/27 정한비 확인) |
 
 ## MSA에만 있는 구성 요소 (P6)
 
