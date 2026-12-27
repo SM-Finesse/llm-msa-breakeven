@@ -49,7 +49,15 @@ python -I -m unittest discover -s bench/tests -v
 
 ## 아직 정할 것
 
-- S3 동시 부하: 측정 때만 합치기를 끈다 (12/24 결정, override `LIGHT_CACHE_COALESCE=false`). CommentEngine에 스위치 커밋이 들어간 뒤 `coalesce_probe.py` 판정이 separate 인지 확인한다. `preflight.py`도 이 환경 변수를 본다.
+- S3 동시 부하: 합치기는 **기본 켬**, S3 세션에서 측정 분야만 끈다 (측정 조건 문서 2절·4절).
+  ```powershell
+  $env:TETRIS_COALESCE = "false"     # 체스 S3면 $env:CHESS_COALESCE
+  docker compose up -d                  # 바뀐 서비스만 다시 만든다
+  python ..\llm-msa-breakeven\bench\preflight.py --workdir . --version msa --pc pc24 --s3 tetris
+  python ..\llm-msa-breakeven\bench\coalesce_probe.py --workdir . --version msa   # 판정 separate 여야 함
+  # S3 끝나면
+  Remove-Item Env:TETRIS_COALESCE; docker compose up -d
+  ```
 - `h2_fault.py` 복구 판정: 지금은 코멘트 경로의 첫 2xx. 대체 문장 200과 정상 문장 200을 가르는 기준이 정해지면 고친다.
 - S4 「MODE=error」: test-gen에 없음 (`docs/handover-infra.md` 2절).
 - 체스(분야 2)의 경로: Java 체스 칩이 생기면 `/chess/api/...` 경로를 정해 넣는다.

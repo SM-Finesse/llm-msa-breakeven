@@ -12,6 +12,7 @@
 # 추적 수집 비율 0                        | 2절 추적
 # 통계 캐시 6시간                         | 2절 캐시
 # 코멘트 캐시 끔 (max-size 0)             | 2절 캐시 — 아래 「주의」를 꼭 읽을 것
+# 합치기는 기본 켬, S3 세션에서 그 분야만 끔  | 2절 캐시 · 4절 S3 (TETRIS_COALESCE / CHESS_COALESCE)
 #
 # 주의 1. 코멘트 캐시를 꺼도 "같은 유저 동시 요청 합치기"는 남을 수 있다.
 #   finesse-api LightCommentService 는 Caffeine AsyncCache.get(key, …) 를 쓰고 key 는 "유저명@updated_at" 이다.
@@ -48,9 +49,9 @@ services:
       # 코멘트 캐시 끔 (light·heavy). ttl은 그대로 두고 크기를 0으로
       LIGHT_CACHE_MAXSIZE: "0"
       HEAVY_CACHE_MAXSIZE: "0"
-      # 같은 유저 동시 요청 합치기 끔 (S3, 12/24 위성훈 결정). CommentEngine [measure] 커밋의 light.cache.coalesce 스위치.
-      # 스위치가 없는 커밋(ef8bac2)에서는 아무 효과가 없다 → coalesce_probe.py 판정이 separate 여야 한다
-      LIGHT_CACHE_COALESCE: "false"
+      # 같은 유저 동시 요청 합치기: 기본 켬. S3 테트리스 세션에서만 끈다 (측정 조건 문서 2절·4절, 12/24 위성훈 결정)
+      #   S3 테트리스: $env:TETRIS_COALESCE = "false" 로 띄운다. 끝나면 지우고 다시 띄운다
+      LIGHT_CACHE_COALESCE: "${TETRIS_COALESCE:-true}"
 
   tetris-analytics:
     mem_limit: 1g
@@ -65,8 +66,8 @@ services:
     restart: "no"
     environment:
       <<: *measure-jvm
-      # 코멘트 캐시 끔 (테트리스와 같은 방법: 크기 0), 같은 유저 동시 요청 합치기 끔
+      # 코멘트 캐시 끔 (테트리스와 같은 방법: 크기 0). 합치기는 기본 켬, S3 체스 세션에서만 $env:CHESS_COALESCE = "false"
       LIGHT_CACHE_MAXSIZE: "0"
-      LIGHT_CACHE_COALESCE: "false"
+      LIGHT_CACHE_COALESCE: "${CHESS_COALESCE:-true}"
       # 통계 캐시 6시간 (stats.cache.ttl)
       CHESS_STATS_CACHE_TTL: "6h"

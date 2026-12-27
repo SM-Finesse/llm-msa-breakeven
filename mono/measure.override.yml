@@ -6,7 +6,8 @@
 #
 #   COMPOSE_FILE=docker-compose.yml:e2e/test-gen/compose.yml:standalone/tetris/compose.yml:standalone/chess/compose.yml:../llm-msa-breakeven/mono/measure.override.yml
 #
-# 독립 앱 기본 설정과 다른 점: 메모리 512m → 1g, docker 프로필 추적 1.0 → 0, 코멘트 캐시 끔, 합치기 끔, 통계 캐시 6시간.
+# 독립 앱 기본 설정과 다른 점: 메모리 512m → 1g, docker 프로필 추적 1.0 → 0, 코멘트 캐시 끔, 통계 캐시 6시간.
+# 합치기는 기본 켬. S3 세션에서만 그 분야를 끈다: $env:TETRIS_COALESCE = "false" 또는 $env:CHESS_COALESCE = "false" (msa 와 같은 변수)
 
 x-measure-jvm: &measure-jvm
   JAVA_TOOL_OPTIONS: "-Xms512m -Xmx512m -XX:+ExitOnOutOfMemoryError"
@@ -26,7 +27,7 @@ services:
       <<: *measure-jvm
       LIGHT_CACHE_MAXSIZE: "0"
       HEAVY_CACHE_MAXSIZE: "0"
-      LIGHT_CACHE_COALESCE: "false"
+      LIGHT_CACHE_COALESCE: "${TETRIS_COALESCE:-true}"
 
   tetris-analytics:
     mem_limit: 1g
@@ -41,5 +42,5 @@ services:
     environment:
       <<: *measure-jvm
       LIGHT_CACHE_MAXSIZE: "0"
-      LIGHT_CACHE_COALESCE: "false"
+      LIGHT_CACHE_COALESCE: "${CHESS_COALESCE:-true}"
       CHESS_STATS_CACHE_TTL: "6h"

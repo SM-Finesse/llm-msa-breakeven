@@ -16,6 +16,7 @@
 입력
     --workdir    commentengine(또는 독립 앱) 체크아웃. COMPOSE_FILE 을 맞춘 창에서 돌린다
     --version    msa | mono      --pc   측정 PC 이름 (예: pc24)
+    --s3         tetris | chess  S3 세션이면 그 분야 합치기가 꺼져 있는지 본다 (없으면 모두 켜져 있어야 함)
     MEASURE_USERS_FILE  측정용 유저 대응표 (common.py). 없으면 5를 건너뛴다
 
 출력
@@ -53,12 +54,24 @@ EXPECT_MEM_BYTES = 1024 * 1024 * 1024
 EXPECT_JAVA_OPTS = ("-Xms512m", "-Xmx512m", "-XX:+ExitOnOutOfMemoryError")
 EXPECT_ENV_ALL = {"MANAGEMENT_TRACING_SAMPLING_PROBABILITY": "0"}
 EXPECT_ENV_BY_SERVICE = {
-    "finesse-api": {"LIGHT_CACHE_MAXSIZE": "0", "HEAVY_CACHE_MAXSIZE": "0", "LIGHT_CACHE_COALESCE": "false"},
-    "tetris-app": {"LIGHT_CACHE_MAXSIZE": "0", "HEAVY_CACHE_MAXSIZE": "0", "LIGHT_CACHE_COALESCE": "false"},
+    "finesse-api": {"LIGHT_CACHE_MAXSIZE": "0", "HEAVY_CACHE_MAXSIZE": "0"},
+    "tetris-app": {"LIGHT_CACHE_MAXSIZE": "0", "HEAVY_CACHE_MAXSIZE": "0"},
     "tetris-analytics": {"APP_CACHE_TTLMINUTES": "360"},
-    "chess-api": {"LIGHT_CACHE_MAXSIZE": "0", "LIGHT_CACHE_COALESCE": "false", "CHESS_STATS_CACHE_TTL": "6h"},
-    "chess-app": {"LIGHT_CACHE_MAXSIZE": "0", "LIGHT_CACHE_COALESCE": "false", "CHESS_STATS_CACHE_TTL": "6h"},
+    "chess-api": {"LIGHT_CACHE_MAXSIZE": "0", "CHESS_STATS_CACHE_TTL": "6h"},
+    "chess-app": {"LIGHT_CACHE_MAXSIZE": "0", "CHESS_STATS_CACHE_TTL": "6h"},
 }
+# 같은 유저 동시 요청 합치기 (light.cache.coalesce). 기본 켬, S3 세션에서 측정 분야만 끈다 (측정 조건 문서 2절·4절).
+# override 의 ${TETRIS_COALESCE:-true} · ${CHESS_COALESCE:-true}. --s3 로 끈 분야를 알려 준다.
+COALESCE_SERVICES = {"tetris": ("finesse-api", "tetris-app"), "chess": ("chess-api", "chess-app")}
+
+
+def expect_coalesce(svc: str, s3: str | None) -> str | None:
+    for domain, svcs in COALESCE_SERVICES.items():
+        if svc in svcs:
+            return "false" if s3 == domain else "true"
+    return None
+
+
 TEST_GEN_SERVICE = "test-gen"
 DEFAULT_SMOKE = ("/api/v1/stats/{user}", "/api/v1/comment/{user}?scope=light")
 
@@ -109,7 +122,7 @@ def check_services(workdir: str | None) -> tuple[list[Check], list[str]]:
     return [Check("서비스 상태", PASS, f"{len(rows)}개 running/healthy: " + ", ".join(sorted(names)))], names
 
 
-def check_java_service(svc: str, workdir: str | None) -> tuple[list[Check], int | None]:
+def check_java_service(svc: str, workdir: str | None, s3: str | None = None) -> tuple[list[Check], int | None]:
     cid = D.container_id(svc, workdir)
     if not cid:
         return [Check(f"{svc} 조건", FAIL, "컨테이너가 없음")], None
@@ -130,11 +143,16 @@ def check_java_service(svc: str, workdir: str | None) -> tuple[list[Check], int 
     missing = [o for o in EXPECT_JAVA_OPTS if o not in opts.split()]
     if missing:
         problems.append("JAVA_TOOL_OPTIONS 에 없음: " + " ".join(missing))
-    for k, v in {**EXPECT_ENV_ALL, **EXPECT_ENV_BY_SERVICE.get(svc, {})}.items():
+    want = {**EXPECT_ENV_ALL, **EXPECT_ENV_BY_SERVICE.get(svc, {})}
+    co = expect_coalesce(svc, s3)
+    if co is not None:
+        want["LIGHT_CACHE_COALESCE"] = co
+    for k, v in want.items():
         if env.get(k) != v:
             problems.append(f"{k}={env.get(k, '(없음)')} (기대 {v})")
-    checks = [Check(f"{svc} 조건", FAIL if problems else PASS,
-                    "; ".join(problems) if problems else "메모리 1g, 재시작 no, 추적 0" + (", 캐시·합치기" if "LIGHT_CACHE_COALESCE" in EXPECT_ENV_BY_SERVICE.get(svc, {}) else ", 캐시" if svc in EXPECT_ENV_BY_SERVICE else ""))]
+    ok_text = ("메모리 1g, 재시작 no, 추적 0" + (", 캐시" if svc in EXPECT_ENV_BY_SERVICE else "")
+               + ("" if co is None else ", 합치기 " + ("끔 (S3)" if co == "false" else "켬")))
+    checks = [Check(f"{svc} 조건", FAIL if problems else PASS, "; ".join(problems) if problems else ok_text)]
 
     r = D.compose(["exec", "-T", svc, "java", "-XX:+PrintFlagsFinal", "-version"], workdir)
     heap = D.parse_max_heap(r.text)
@@ -194,6 +212,7 @@ def parse_args(argv=None):
     p.add_argument("--pc", default="", help="측정 PC 이름 (예: pc24)")
     p.add_argument("--mono-repo", default=None, help="독립 앱 체크아웃 (커밋 기록용, MSA를 잴 때도 적어 둔다)")
     p.add_argument("--msa-repo", default=None, help="MSA 체크아웃 (커밋 기록용, 생략하면 --version msa 일 때 --workdir)")
+    p.add_argument("--s3", choices=("tetris", "chess"), default=None, help="S3 세션: 이 분야만 합치기가 꺼져 있어야 함 (TETRIS_COALESCE / CHESS_COALESCE=false)")
     p.add_argument("--java-services", default=None, help="조건을 볼 Java 서비스 (쉼표). 생략하면 --version 에 맞는 목록")
     p.add_argument("--skip-conditions", action="store_true", help="측정 조건(3)을 보지 않는다 (구현 중 기동 확인용)")
     p.add_argument("--base-url", default="http://localhost:8080")
@@ -223,7 +242,7 @@ def main(argv=None) -> int:
         checks.append(Check("측정 조건", SKIP, "--skip-conditions"))
     else:
         for svc in java:
-            c, heaps[svc] = check_java_service(svc, workdir)
+            c, heaps[svc] = check_java_service(svc, workdir, a.s3)
             checks += c
 
     if not services:

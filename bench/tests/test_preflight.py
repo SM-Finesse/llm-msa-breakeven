@@ -123,6 +123,9 @@ class FakeStack:
             env = ["PATH=/usr/bin", "JAVA_TOOL_OPTIONS=-Xms512m -Xmx512m -XX:+ExitOnOutOfMemoryError",
                    f"MANAGEMENT_TRACING_SAMPLING_PROBABILITY={self.tracing}"]
             env += [f"{k}={v}" for k, v in PF.EXPECT_ENV_BY_SERVICE.get(svc, {}).items()]
+            co = PF.expect_coalesce(svc, getattr(self, "s3", None))
+            if co is not None:
+                env.append(f"LIGHT_CACHE_COALESCE={co}")
             return D.Out(0, json.dumps([{"Config": {"Env": env},
                                          "HostConfig": {"Memory": PF.EXPECT_MEM_BYTES, "RestartPolicy": {"Name": "no"}}}]))
         if j.startswith("docker compose exec -T ") and "PrintFlagsFinal" in j:
@@ -216,10 +219,23 @@ class HelpersTest(unittest.TestCase):
                     for k, v in PF.EXPECT_ENV_BY_SERVICE.get(svc, {}).items():
                         block = y.split(f"\n  {svc}:\n", 1)[1].split("\n\n", 1)[0]
                         self.assertIn(f'{k}: "{v}"', block, f"{svc} {k}")
+                for domain, svcs in PF.COALESCE_SERVICES.items():
+                    for svc in svcs:
+                        if svc in want:
+                            block = y.split(f"\n  {svc}:\n", 1)[1].split("\n\n", 1)[0]
+                            self.assertIn(f'LIGHT_CACHE_COALESCE: "${{{domain.upper()}_COALESCE:-true}}"', block, svc)
                 services = re.findall(r"^  ([a-z-]+):\s*$", y, flags=re.M)
                 self.assertEqual(sorted(services), sorted(want))
                 self.assertEqual(len(re.findall(r"^\s+mem_limit: 1g\s*$", y, flags=re.M)), len(want))
                 self.assertEqual(len(re.findall(r'^\s+restart: "no"\s*$', y, flags=re.M)), len(want))
+
+    def test_coalesce_default_on_and_s3_off(self):
+        """합치기는 기본 켬, --s3 로 고른 분야만 끔."""
+        self.assertEqual(PF.expect_coalesce("finesse-api", None), "true")
+        self.assertEqual(PF.expect_coalesce("chess-app", "tetris"), "true")
+        self.assertEqual(PF.expect_coalesce("tetris-app", "tetris"), "false")
+        self.assertEqual(PF.expect_coalesce("chess-api", "chess"), "false")
+        self.assertIsNone(PF.expect_coalesce("gateway", "tetris"))
 
     def test_same_values_for_same_role(self):
         """두 구조에서 같은 역할의 서비스는 같은 측정 값을 받는다 (finesse-api↔tetris-app, chess-api↔chess-app)."""
