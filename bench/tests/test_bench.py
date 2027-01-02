@@ -122,7 +122,7 @@ class EndToEndTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.dir = Path(self.tmp.name)
         users = self.dir / "users.json"
-        users.write_text(json.dumps({"T1": "real one", "T2": "real_two"}), encoding="utf-8")
+        users.write_text(json.dumps({"T1": "real one", "T2": "real_two", "C1": "real chess"}), encoding="utf-8")
         os.environ["MEASURE_USERS_FILE"] = str(users)
         self.gw = FakeGateway()
 
@@ -149,6 +149,20 @@ class EndToEndTest(unittest.TestCase):
         self.assertIn("/api/v1/comment/T1?scope=light", text)
         self.assertTrue(any("real%20one" in p for p in self.gw.seen_users))   # 서버에는 실제 이름(인코딩)
         self.assertTrue(all(r["status"] == "200" for r in rows))
+        self.assertNotIn("C1", text)                          # --users 없이 tetris 면 T 가명만
+        self.assertFalse(any("chess" in p for p in self.gw.seen_users))
+
+    def test_aliases_for_domain(self):
+        users = {"T01": "a", "T02": "b", "C01": "c"}
+        self.assertEqual(C.aliases_for_domain(users, "tetris"), ["T01", "T02"])
+        self.assertEqual(C.aliases_for_domain(users, "chess"), ["C01"])
+        self.assertEqual(C.aliases_for_domain(users, "tetris", "T02"), ["T02"])
+        with self.assertRaises(SystemExit):
+            C.aliases_for_domain(users, "tetris", "T01,C01")   # 다른 분야 가명
+        with self.assertRaises(SystemExit):
+            C.aliases_for_domain(users, "tetris", "T09")       # 대응표에 없음
+        with self.assertRaises(SystemExit):
+            C.aliases_for_domain({"T01": "a"}, "chess")        # 그 분야 가명이 없음
 
     def test_analyze_compare_runs(self):
         out = self.dir / "b.csv"

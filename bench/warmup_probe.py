@@ -72,7 +72,7 @@ def main(argv=None) -> int:
     p.add_argument("--scenario", default="warmup")
     p.add_argument("--path", help="--live 일 때 부를 경로 ({user})")
     p.add_argument("--base-url", default="http://localhost:8080")
-    p.add_argument("--users", default="")
+    p.add_argument("--users", default="", help="쓸 가명 (쉼표). 생략하면 --domain 가명 전부 (h3_latency 와 같음)")
     p.add_argument("--n", type=int, default=PROBE_N)
     p.add_argument("--out", help="--live 원자료를 남길 CSV")
     a = p.parse_args(argv)

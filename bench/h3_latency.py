@@ -7,7 +7,7 @@
 입력
     --base-url   gateway 주소 (측정 PC 안: http://localhost:8080). 측정 스크립트는 측정 PC 안에서 돌린다 (측정 조건 2절)
     --path       부를 경로. {user} 자리에 측정용 유저가 들어간다. 예: "/api/v1/comment/{user}?scope=light"
-    --users      쓸 가명 (쉼표). 생략하면 대응표의 전부. 요청마다 돌아가며 쓴다
+    --users      쓸 가명 (쉼표). 생략하면 대응표에서 --domain 가명 전부 (tetris T01~, chess C01~). 요청마다 돌아가며 쓴다
     MEASURE_USERS_FILE  가명 → 실제 이름 JSON 파일 경로 (환경 변수, common.py)
 
 출력
@@ -37,7 +37,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import CsvSink, Target, call, check_version, load_users, now_iso  # noqa: E402
+from common import CsvSink, Target, aliases_for_domain, call, check_version, load_users, now_iso  # noqa: E402
 
 
 def parse_args(argv=None):
@@ -49,7 +49,7 @@ def parse_args(argv=None):
     p.add_argument("--set", required=True, type=int, help="세트 번호 (MSA·독립 앱 교대 세트)")
     p.add_argument("--base-url", default="http://localhost:8080")
     p.add_argument("--path", required=True)
-    p.add_argument("--users", default="", help="쓸 가명 (쉼표). 생략하면 대응표 전부")
+    p.add_argument("--users", default="", help="쓸 가명 (쉼표). 생략하면 --domain 가명 전부 (T01~ / C01~)")
     p.add_argument("--n", type=int, default=100, help="기록할 요청 수")
     p.add_argument("--warmup", type=int, default=0, help="기록하지 않고 먼저 보낼 요청 수")
     p.add_argument("--concurrency", type=int, default=1)
@@ -62,10 +62,7 @@ def parse_args(argv=None):
 def main(argv=None) -> int:
     a = parse_args(argv)
     users = load_users()
-    aliases = [u.strip() for u in a.users.split(",") if u.strip()] or sorted(users)
-    unknown = [u for u in aliases if u not in users]
-    if unknown:
-        raise SystemExit(f"대응표에 없는 가명: {unknown}")
+    aliases = aliases_for_domain(users, a.domain, a.users)
     target = Target(a.base_url, a.path)
     run_id = uuid.uuid4().hex[:8]
     cycle = itertools.cycle(aliases)

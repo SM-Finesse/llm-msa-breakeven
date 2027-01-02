@@ -48,6 +48,30 @@ def load_users(path: str | None = None) -> dict[str, str]:
     return {str(k): str(v) for k, v in data.items()}
 
 
+# 가명 앞 글자로 분야를 가른다 (테트리스 T01~, 체스 C01~). 대응표에는 두 분야가 섞여 있다.
+DOMAIN_PREFIX = {"tetris": "T", "chess": "C"}
+
+
+def aliases_for_domain(users: dict[str, str], domain: str, wanted: str = "") -> list[str]:
+    """이번 분야에 쓸 가명. wanted(쉼표)가 비면 대응표에서 그 분야 가명 전부, 주면 그 분야 것인지 확인한다."""
+    prefix = DOMAIN_PREFIX.get(domain)
+    if prefix is None:
+        raise SystemExit(f"--domain 은 {' | '.join(DOMAIN_PREFIX)} 중 하나: {domain}")
+    picked = [u.strip() for u in wanted.split(",") if u.strip()]
+    if not picked:
+        picked = sorted(u for u in users if u.upper().startswith(prefix))
+        if not picked:
+            raise SystemExit(f"대응표에 {domain} 가명({prefix}01~)이 없습니다.")
+        return picked
+    unknown = [u for u in picked if u not in users]
+    if unknown:
+        raise SystemExit(f"대응표에 없는 가명: {unknown}")
+    other = [u for u in picked if not u.upper().startswith(prefix)]
+    if other:
+        raise SystemExit(f"{domain} 측정에 다른 분야 가명: {other} ({prefix}01~ 만 씀)")
+    return picked
+
+
 @dataclass(frozen=True)
 class Target:
     """부를 주소 하나. path 의 {user} 자리에 실제 이름이 들어가고, CSV에는 가명이 들어간다."""
