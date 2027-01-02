@@ -131,27 +131,38 @@ docker compose up -d comment-engine
 
 ## 3. S6 주입 (코멘트 경로 메모리 고갈)
 
-**12/19 현재 `ef8bac2`에는 주입 코드가 없다.** 정한비 님이 `[measure]` 커밋으로 넣을 예정이다 (`@Profile("fault")`, 예: `POST /fault/memory?mb=4&tickMs=50`). 코드가 들어오면 아래 절차의 경로와 값을 실제에 맞춘다.
+주입 코드는 `paper-msa` = `paper-mono` = `4cbf487`에 있다 (정한비 #41, 엔진 `MemoryLeakFault`, `@Profile("fault")`). MSA comment-engine과 독립 앱 두 앱의 파일이 같다.
 
-측정 조건 4절의 절차를 명령으로 옮기면 이렇다.
+| 항목 | 값 |
+|---|---|
+| 켬 (= t0) | `POST /fault/memory-leak` — 다시 불러도 t0는 그대로 |
+| 상태 | `GET /fault/memory-leak` → `running`, `started_at`, `held_mb`, `mb_per_tick`, `tick_ms` |
+| 끔 | `DELETE /fault/memory-leak` (붙잡은 메모리를 놓음) |
+| 포트 (컨테이너 안) | comment-engine 7001 / tetris-app 8092 / chess-app 8093 |
+| 새는 속도 | `tick_ms`마다 `mb_per_tick` MB (소수 가능, 0.01~64). 측정 덮어쓰기 파일에서 `FAULT_LEAK_MB_PER_TICK=${S6_LEAK_MB_PER_TICK:-0.2}`, `FAULT_LEAK_TICK_MS=50` |
+| 프로필 | 측정 덮어쓰기 파일이 엔진이 든 서비스에 `SPRING_PROFILES_ACTIVE=docker,fault`를 건다 (MSA comment-engine, 독립 앱 tetris-app·chess-app). 켜 두기만 하면 아무것도 붙잡지 않는다 |
+
+측정 조건 4절의 절차를 명령으로 옮기면 이렇다. MSA는 `<svc>`=`comment-engine`, `<port>`=`7001`. 독립 앱은 재는 분야의 앱 (`tetris-app` 8092 / `chess-app` 8093).
 
 ```powershell
-# 0. 주입 코드가 든 태그로 띄우고, 코멘트 모듈에 fault 프로필을 켠다
-#    MSA: comment-engine / 독립 앱: 엔진을 넣은 앱
-#    compose가 SPRING_PROFILES_ACTIVE=docker 를 직접 적고 있어서 창의 환경 변수로는 안 바뀐다.
-#    measure.override.yml 의 코멘트 모듈(comment-engine)에 SPRING_PROFILES_ACTIVE: "docker,fault" 를 더해 띄운다
+# 0. 새는 속도를 정했으면 창에 넣고 띄운다 (안 주면 0.2). MSA·독립 앱 같은 값
+$env:S6_LEAK_MB_PER_TICK = "0.2"
+docker compose up -d
+python bench/preflight.py --version msa --pc pc24 --workdir ../commentengine   # 「S6 새는 속도」 줄 확인
 # 1. 다른 창에서 종료 시각을 받아 둔다
 docker events --filter "container=<코멘트 모듈 컨테이너 이름>" --filter "event=die" --format "{{.Time}} {{.Action}}"
 # 2. 두 분야 도메인 API에 일정 부하 (bench/h2_fault.py가 한다) → 기준값 60초
-# 3. 스위치 켬 = t0
-docker compose exec comment-engine bash -c "exec 3<>/dev/tcp/localhost/7001 && printf 'POST /fault/memory?mb=4&tickMs=50 HTTP/1.1\r\nHost: x\r\nContent-Length: 0\r\nConnection: close\r\n\r\n' >&3 && cat <&3"
+# 3. 스위치 켬 = t0 (응답의 started_at)
+docker compose exec <svc> bash -c "exec 3<>/dev/tcp/localhost/<port> && printf 'POST /fault/memory-leak HTTP/1.1\r\nHost: x\r\nContent-Length: 0\r\nConnection: close\r\n\r\n' >&3 && cat <&3"
+#    상태 보기: 위 명령에서 POST → GET
 # 4. 프로세스가 죽으면 docker events에 die → t_down. 그 뒤 60초 관찰
-# 5. 수동 재시작 (4절) → 첫 정상 응답까지가 복구 시간
+# 5. 수동 재시작 (4절) → 첫 정상 응답까지가 복구 시간. 재시작하면 스위치는 꺼진 채로 뜬다
 ```
 
 - `-XX:+ExitOnOutOfMemoryError`가 있어야 OOM에서 프로세스가 바로 끝난다 (`measure.override.yml`에 있음). 없으면 JVM이 OOM 뒤에도 살아서 t_down이 안 생긴다.
 - 컨테이너 메모리(1g)보다 힙(512m)이 작아서, 먼저 오는 것은 힙 OOM이다. `docker events`에서 `oom`이 아니라 `die`로 잡힌다.
-- 새는 속도(mb)는 12/20 시범에서 정한다: `t0 → t_down`이 60~180초에 드는 가장 작은 값 (tickMs 50 고정).
+- 새는 속도는 시범에서 정한다: `t0 → t_down`이 60~180초에 드는 가장 작은 값 (tick 50ms 고정). 0.2MB/50ms = 초당 4MB라 빈 힙 512MB면 약 130초. 정한 값은 측정 일지에 적고 두 구조에 같은 값을 준다.
+- 독립 앱은 엔진이 앱 안에 있어서, 스위치를 켜면 그 앱(분야 API까지)이 같이 죽는다. 이것이 S6에서 보려는 구조 차이다.
 - 컨테이너 안에 curl이 없어 bash `/dev/tcp`로 부른다 (compose 헬스체크와 같은 방식). 주입 API를 밖에 열 필요가 없다.
 
 ---

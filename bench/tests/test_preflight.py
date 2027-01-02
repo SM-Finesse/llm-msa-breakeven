@@ -126,6 +126,9 @@ class FakeStack:
             co = PF.expect_coalesce(svc, getattr(self, "s3", None))
             if co is not None:
                 env.append(f"LIGHT_CACHE_COALESCE={co}")
+            if svc in PF.FAULT_SERVICES:
+                env += [f"{k}={v}" for k, v in PF.EXPECT_ENV_FAULT.items()]
+                env.append(f"{PF.FAULT_RATE_ENV}={getattr(self, 'rates', {}).get(svc, '0.2')}")
             return D.Out(0, json.dumps([{"Config": {"Env": env},
                                          "HostConfig": {"Memory": PF.EXPECT_MEM_BYTES, "RestartPolicy": {"Name": "no"}}}]))
         if j.startswith("docker compose exec -T ") and "PrintFlagsFinal" in j:
@@ -224,6 +227,13 @@ class HelpersTest(unittest.TestCase):
                         if svc in want:
                             block = y.split(f"\n  {svc}:\n", 1)[1].split("\n\n", 1)[0]
                             self.assertIn(f'LIGHT_CACHE_COALESCE: "${{{domain.upper()}_COALESCE:-true}}"', block, svc)
+                for svc in PF.FAULT_SERVICES:
+                    if svc in want:
+                        block = y.split(f"\n  {svc}:\n", 1)[1].split("\n\n", 1)[0]
+                        for k, v in PF.EXPECT_ENV_FAULT.items():
+                            self.assertIn(f'{k}: "{v}"', block, f"{svc} {k}")
+                        self.assertIn(f'{PF.FAULT_RATE_ENV}: "${{S6_LEAK_MB_PER_TICK:-0.2}}"', block, svc)
+                self.assertTrue(any(s in want for s in PF.FAULT_SERVICES), "엔진이 든 서비스가 없음")
                 services = re.findall(r"^  ([a-z-]+):\s*$", y, flags=re.M)
                 self.assertEqual(sorted(services), sorted(want))
                 self.assertEqual(len(re.findall(r"^\s+mem_limit: 1g\s*$", y, flags=re.M)), len(want))
@@ -236,6 +246,12 @@ class HelpersTest(unittest.TestCase):
         self.assertEqual(PF.expect_coalesce("tetris-app", "tetris"), "false")
         self.assertEqual(PF.expect_coalesce("chess-api", "chess"), "false")
         self.assertIsNone(PF.expect_coalesce("gateway", "tetris"))
+
+    def test_fault_rates_must_match(self):
+        """S6 새는 속도는 엔진이 든 서비스끼리 같아야 한다."""
+        self.assertEqual(PF.check_fault_rates({"tetris-app": "0.2", "chess-app": "0.2"})[0].result, PF.NOTE)
+        self.assertEqual(PF.check_fault_rates({"tetris-app": "0.2", "chess-app": "0.5"})[0].result, PF.FAIL)
+        self.assertEqual(PF.check_fault_rates({"gateway": None}), [])
 
     def test_same_values_for_same_role(self):
         """두 구조에서 같은 역할의 서비스는 같은 측정 값을 받는다 (finesse-api↔tetris-app, chess-api↔chess-app)."""

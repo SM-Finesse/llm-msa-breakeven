@@ -13,6 +13,7 @@
 # 통계 캐시 6시간                         | 2절 캐시
 # 코멘트 캐시 끔 (max-size 0)             | 2절 캐시 — 아래 「주의」를 꼭 읽을 것
 # 합치기는 기본 켬, S3 세션에서 그 분야만 끔  | 2절 캐시 · 4절 S3 (TETRIS_COALESCE / CHESS_COALESCE)
+# 엔진에 fault 프로필·새는 속도 (S6)          | 4절 S6 (S6_LEAK_MB_PER_TICK, 기본 0.2 MB / 50ms)
 #
 # 주의 1. 코멘트 캐시를 꺼도 "같은 유저 동시 요청 합치기"는 남을 수 있다.
 #   finesse-api LightCommentService 는 Caffeine AsyncCache.get(key, …) 를 쓰고 key 는 "유저명@updated_at" 이다.
@@ -40,6 +41,11 @@ services:
     restart: "no"
     environment:
       <<: *measure-jvm
+      # [S6] 메모리 고갈 스위치 (엔진 MemoryLeakFault, @Profile("fault")). 켜 두기만 하면 아무것도 붙잡지 않는다.
+      #   POST /fault/memory-leak 로 켬 (docs/handover-infra.md 3절). 새는 속도는 독립 앱과 같은 변수·같은 값
+      SPRING_PROFILES_ACTIVE: "docker,fault"
+      FAULT_LEAK_MB_PER_TICK: "${S6_LEAK_MB_PER_TICK:-0.2}"
+      FAULT_LEAK_TICK_MS: "50"
 
   finesse-api:
     mem_limit: 1g

@@ -7,6 +7,7 @@
 #   COMPOSE_FILE=docker-compose.yml:e2e/test-gen/compose.yml:standalone/tetris/compose.yml:standalone/chess/compose.yml:../llm-msa-breakeven/mono/measure.override.yml
 #
 # 독립 앱 기본 설정과 다른 점: 메모리 512m → 1g, docker 프로필 추적 1.0 → 0, 코멘트 캐시 끔, 통계 캐시 6시간.
+# S6: 엔진을 품은 두 앱에 fault 프로필과 새는 속도 (msa 의 comment-engine 과 같은 값, S6_LEAK_MB_PER_TICK).
 # 합치기는 기본 켬. S3 세션에서만 그 분야를 끈다: $env:TETRIS_COALESCE = "false" 또는 $env:CHESS_COALESCE = "false" (msa 와 같은 변수)
 
 x-measure-jvm: &measure-jvm
@@ -25,6 +26,9 @@ services:
     restart: "no"
     environment:
       <<: *measure-jvm
+      SPRING_PROFILES_ACTIVE: "docker,fault"
+      FAULT_LEAK_MB_PER_TICK: "${S6_LEAK_MB_PER_TICK:-0.2}"
+      FAULT_LEAK_TICK_MS: "50"
       LIGHT_CACHE_MAXSIZE: "0"
       HEAVY_CACHE_MAXSIZE: "0"
       LIGHT_CACHE_COALESCE: "${TETRIS_COALESCE:-true}"
@@ -41,6 +45,9 @@ services:
     restart: "no"
     environment:
       <<: *measure-jvm
+      SPRING_PROFILES_ACTIVE: "docker,fault"
+      FAULT_LEAK_MB_PER_TICK: "${S6_LEAK_MB_PER_TICK:-0.2}"
+      FAULT_LEAK_TICK_MS: "50"
       LIGHT_CACHE_MAXSIZE: "0"
       LIGHT_CACHE_COALESCE: "${CHESS_COALESCE:-true}"
       CHESS_STATS_CACHE_TTL: "6h"

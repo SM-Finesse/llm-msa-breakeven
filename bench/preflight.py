@@ -65,6 +65,13 @@ EXPECT_ENV_BY_SERVICE = {
 COALESCE_SERVICES = {"tetris": ("finesse-api", "tetris-app"), "chess": ("chess-api", "chess-app")}
 
 
+# S6 메모리 고갈 스위치 (엔진 MemoryLeakFault). 엔진이 든 서비스에만 건다 — MSA comment-engine, 독립 앱 두 앱.
+# 새는 속도는 override 의 ${S6_LEAK_MB_PER_TICK:-0.2}. 값은 세션마다 바뀔 수 있어 같은지만 본다 (main).
+FAULT_SERVICES = ("comment-engine", "tetris-app", "chess-app")
+EXPECT_ENV_FAULT = {"SPRING_PROFILES_ACTIVE": "docker,fault", "FAULT_LEAK_TICK_MS": "50"}
+FAULT_RATE_ENV = "FAULT_LEAK_MB_PER_TICK"
+
+
 def expect_coalesce(svc: str, s3: str | None) -> str | None:
     for domain, svcs in COALESCE_SERVICES.items():
         if svc in svcs:
@@ -122,7 +129,8 @@ def check_services(workdir: str | None) -> tuple[list[Check], list[str]]:
     return [Check("서비스 상태", PASS, f"{len(rows)}개 running/healthy: " + ", ".join(sorted(names)))], names
 
 
-def check_java_service(svc: str, workdir: str | None, s3: str | None = None) -> tuple[list[Check], int | None]:
+def check_java_service(svc: str, workdir: str | None, s3: str | None = None,
+                       rates: dict[str, str | None] | None = None) -> tuple[list[Check], int | None]:
     cid = D.container_id(svc, workdir)
     if not cid:
         return [Check(f"{svc} 조건", FAIL, "컨테이너가 없음")], None
@@ -147,11 +155,20 @@ def check_java_service(svc: str, workdir: str | None, s3: str | None = None) -> 
     co = expect_coalesce(svc, s3)
     if co is not None:
         want["LIGHT_CACHE_COALESCE"] = co
+    rate = None
+    if svc in FAULT_SERVICES:
+        want.update(EXPECT_ENV_FAULT)
+        rate = env.get(FAULT_RATE_ENV)
+        if not rate:
+            problems.append(f"{FAULT_RATE_ENV} 없음 (S6 새는 속도)")
+        if rates is not None:
+            rates[svc] = rate
     for k, v in want.items():
         if env.get(k) != v:
             problems.append(f"{k}={env.get(k, '(없음)')} (기대 {v})")
     ok_text = ("메모리 1g, 재시작 no, 추적 0" + (", 캐시" if svc in EXPECT_ENV_BY_SERVICE else "")
-               + ("" if co is None else ", 합치기 " + ("끔 (S3)" if co == "false" else "켬")))
+               + ("" if co is None else ", 합치기 " + ("끔 (S3)" if co == "false" else "켬"))
+               + ("" if rate is None else f", fault {rate}MB/50ms"))
     checks = [Check(f"{svc} 조건", FAIL if problems else PASS, "; ".join(problems) if problems else ok_text)]
 
     r = D.compose(["exec", "-T", svc, "java", "-XX:+PrintFlagsFinal", "-version"], workdir)
@@ -163,6 +180,16 @@ def check_java_service(svc: str, workdir: str | None, s3: str | None = None) -> 
     else:
         checks.append(Check(f"{svc} 힙", PASS, "MaxHeapSize 512 MB"))
     return checks, heap
+
+
+def check_fault_rates(rates: dict[str, str | None]) -> list[Check]:
+    """S6 새는 속도가 엔진이 든 서비스끼리 같은지 (독립 앱 두 앱, 또는 MSA 엔진 하나)."""
+    got = {s: r for s, r in rates.items() if r}
+    if not got:
+        return []
+    if len(set(got.values())) > 1:
+        return [Check("S6 새는 속도", FAIL, "서비스마다 다름: " + ", ".join(f"{s} {r}" for s, r in sorted(got.items())))]
+    return [Check("S6 새는 속도", NOTE, f"{next(iter(got.values()))} MB / 50 ms ({', '.join(sorted(got))})")]
 
 
 def describe_commit(repo: str | None) -> str:
@@ -241,9 +268,11 @@ def main(argv=None) -> int:
     if a.skip_conditions:
         checks.append(Check("측정 조건", SKIP, "--skip-conditions"))
     else:
+        rates: dict[str, str | None] = {}
         for svc in java:
-            c, heaps[svc] = check_java_service(svc, workdir, a.s3)
+            c, heaps[svc] = check_java_service(svc, workdir, a.s3, rates)
             checks += c
+        checks += check_fault_rates(rates)
 
     if not services:
         gen, gen_short = "알 수 없음 (서비스 목록 없음)", "?"
