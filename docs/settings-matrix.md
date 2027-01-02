@@ -1,7 +1,9 @@
 # 설정 대조표
 
-두 구조에 **같은 값**을 걸기 위한 표. MSA 열은 `ef8bac2`(12/19)에서, 독립 앱 열은 `paper-mono` = `4cbf487`(12/27)에서 확인한 값이다.
-체스 칩은 12/27 Java로 바뀌어 MSA 체스 칸도 `paper-msa` 기준으로 고쳤다. 값이 다르면 "차이" 열에 이유를 적는다.
+두 구조에 **같은 값**을 걸기 위한 표. 두 열 모두 `paper-msa` = `paper-mono` = `4cbf487`(12/27)에서 확인한 값이다.
+MSA 열은 처음에 `ef8bac2`(12/19)에서 적었고, 1/2 `4cbf487`로 다시 맞췄다. 그 사이 MSA 설정 파일에서 바뀐 것은
+체스 칩(Java)과 아래 「측정용 스위치」의 `[measure]` 설정뿐이다 (타임아웃·재시도·회로 차단기·자원 값은 그대로).
+값이 다르면 "차이" 열에 이유를 적는다.
 
 ## 타임아웃 (P1)
 
@@ -48,6 +50,16 @@
 | 통계 캐시 | 6시간 (테트리스 `APP_CACHE_TTLMINUTES=360`, 체스 `CHESS_STATS_CACHE_TTL=6h`) | 같음 (mono override) | 없음 |
 | 측정용 덮어쓰기 파일 | `msa/measure.override.yml` (gateway·comment-engine·finesse-api·tetris-analytics·chess-api) | `mono/measure.override.yml` (gateway·tetris-app·tetris-analytics·chess-app) | 서비스 이름만 다름. 값이 같은지 bench 시험이 확인 |
 | gateway 헬스 | UP | comment-engine DOWN 표시 (본체 config-repo 에 엔진 등록) | 앱 응답·측정 영향 없음 (12/27 정한비 확인) |
+
+## 측정용 스위치 (`[measure]`, 운영 기본은 모두 꺼짐)
+
+| 항목 | MSA | 독립 앱 | 차이 |
+|---|---|---|---|
+| 생성 서버 seed 칸 (`engine.measure.seed`) | comment-engine `ENGINE_MEASURE_SEED` (비면 끔, `docker-compose.yml`) | tetris-app·chess-app 같은 변수 (`standalone/*/compose.yml`) | 없음. 실제 LLM 세션에서 같은 정수를 준다. llm-server는 Finesse #48(`a18dd57`) 이후여야 받는다 |
+| 프롬프트 로그 (`engine.measure.log-prompts`, 로거 `measure.prompt`) | comment-engine `ENGINE_LOG_PROMPTS` (기본 false) | tetris-app·chess-app 같은 변수 | 없음 |
+| 비교 표현 씨앗 (`measure.seed`, 테트리스만) | finesse-api `MEASURE_SEED` (비면 끔, `chips/tetris/compose.yml`) | tetris-app 같은 변수 | 없음. 체스 칩에는 이 설정이 없다 (두 구조 같음) |
+| 같은 유저 동시 요청 합치기 (`light.cache.coalesce`) | 위 「캐시」 표 | 〃 | 없음 |
+| S6 메모리 고갈 스위치 (`@Profile("fault")`, `MemoryLeakFault`) | comment-engine: override 에 `SPRING_PROFILES_ACTIVE=docker,fault`, `FAULT_LEAK_MB_PER_TICK=${S6_LEAK_MB_PER_TICK:-0.2}`, `FAULT_LEAK_TICK_MS=50` | tetris-app·chess-app 같은 값 (mono override) | 없음. 코드는 세 곳이 같은 파일 (check-copy 통과). 켜 두기만 하면 메모리를 붙잡지 않는다 (`POST /fault/memory-leak` 로 켬). preflight가 세 값과 두 앱의 속도가 같은지 본다 |
 
 ## MSA에만 있는 구성 요소 (P6)
 
