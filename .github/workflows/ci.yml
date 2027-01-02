@@ -28,3 +28,17 @@ jobs:
             echo "::error::비밀 값이나 내부 주소로 보이는 줄이 있습니다. README의 보안 규칙을 확인하세요."
             exit 1
           fi
+
+  bench-test:
+    name: bench 시험
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # bench 스크립트는 표준 라이브러리만 쓴다 (bench/common.py). 측정 PC와 같은 하한 3.11 로 돌린다
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: 단위·끝-끝 시험 (가짜 서버, 가짜 docker)
+        run: python -I -m unittest discover -s bench/tests -v

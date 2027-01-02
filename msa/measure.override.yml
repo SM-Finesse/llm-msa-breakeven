@@ -1,0 +1,79 @@
+# 측정용 덮어쓰기 (초안, 2026-12-19 박덕현)
+#
+# 비교 대상 MSA(CommentEngine paper-msa = 4cbf487)의 파일은 고치지 않고, 측정 조건 고정 문서 2절의 값만 이 파일로 덮어쓴다.
+# commentengine 체크아웃 폴더에서 COMPOSE_FILE 끝에 이 파일을 붙여 띄운다 (msa/README.md 「측정용으로 띄우기」).
+#
+# 이 파일이 바꾸는 것                     | 측정 조건 고정 문서
+# --------------------------------------|-------------------------------------------
+# Java 컨테이너 힙 -Xms512m -Xmx512m     | 2절 JVM
+# -XX:+ExitOnOutOfMemoryError           | 2절 JVM (S6에서 프로세스가 죽어야 t_down을 잰다)
+# Java 컨테이너 메모리 제한 1g            | 2절 컨테이너
+# 자동 재시작 안 함 (restart: "no")       | 2절 컨테이너. 원래 compose에도 restart가 없지만 명시해 둔다
+# 추적 수집 비율 0                        | 2절 추적
+# 통계 캐시 6시간                         | 2절 캐시
+# 코멘트 캐시 끔 (max-size 0)             | 2절 캐시 — 아래 「주의」를 꼭 읽을 것
+# 합치기는 기본 켬, S3 세션에서 그 분야만 끔  | 2절 캐시 · 4절 S3 (TETRIS_COALESCE / CHESS_COALESCE)
+# 엔진에 fault 프로필·새는 속도 (S6)          | 4절 S6 (S6_LEAK_MB_PER_TICK, 기본 0.2 MB / 50ms)
+#
+# 주의 1. 코멘트 캐시를 꺼도 "같은 유저 동시 요청 합치기"는 남을 수 있다.
+#   finesse-api LightCommentService 는 Caffeine AsyncCache.get(key, …) 를 쓰고 key 는 "유저명@updated_at" 이다.
+#   진행 중인 계산은 크기 제한으로 쫓겨나지 않으므로, 같은 유저로 동시에 50~400건을 보내면 엔진 호출이 하나로 합쳐질 수 있다.
+#   S3처럼 동시 부하를 거는 측정은 요청마다 다른 측정용 유저를 쓰거나, 시험으로 합쳐지지 않음을 먼저 확인한다.
+#   (확인: bench/coalesce_probe.py — 같은 유저로 동시 10건을 보내 comment-engine 생성 시도 수를 센다)
+#
+# 주의 2. 독립 앱(standalone)에는 mono/measure.override.yml 을 건다 (같은 값, 서비스 이름만 다름).
+# 주의 3. 측정 때는 두 칩을 다 꽂는다 (연구계획서 3절 「측정하지 않는 칩도 켜 둔다」). 이 파일에 chess-api 가 있어서
+#   COMPOSE_FILE 에 chips/chess/compose.yml 이 없으면 docker compose 가 거절한다.
+
+x-measure-jvm: &measure-jvm
+  JAVA_TOOL_OPTIONS: "-Xms512m -Xmx512m -XX:+ExitOnOutOfMemoryError"
+  MANAGEMENT_TRACING_SAMPLING_PROBABILITY: "0"
+
+services:
+  gateway:
+    mem_limit: 1g
+    restart: "no"
+    environment:
+      <<: *measure-jvm
+
+  comment-engine:
+    mem_limit: 1g
+    restart: "no"
+    environment:
+      <<: *measure-jvm
+      # [S6] 메모리 고갈 스위치 (엔진 MemoryLeakFault, @Profile("fault")). 켜 두기만 하면 아무것도 붙잡지 않는다.
+      #   POST /fault/memory-leak 로 켬 (docs/handover-infra.md 3절). 새는 속도는 독립 앱과 같은 변수·같은 값
+      SPRING_PROFILES_ACTIVE: "docker,fault"
+      FAULT_LEAK_MB_PER_TICK: "${S6_LEAK_MB_PER_TICK:-0.2}"
+      FAULT_LEAK_TICK_MS: "50"
+
+  finesse-api:
+    mem_limit: 1g
+    restart: "no"
+    environment:
+      <<: *measure-jvm
+      # 코멘트 캐시 끔 (light·heavy). ttl은 그대로 두고 크기를 0으로
+      LIGHT_CACHE_MAXSIZE: "0"
+      HEAVY_CACHE_MAXSIZE: "0"
+      # 같은 유저 동시 요청 합치기: 기본 켬. S3 테트리스 세션에서만 끈다 (측정 조건 문서 2절·4절, 12/24 위성훈 결정)
+      #   S3 테트리스: $env:TETRIS_COALESCE = "false" 로 띄운다. 끝나면 지우고 다시 띄운다
+      LIGHT_CACHE_COALESCE: "${TETRIS_COALESCE:-true}"
+
+  tetris-analytics:
+    mem_limit: 1g
+    restart: "no"
+    environment:
+      <<: *measure-jvm
+      # 통계 캐시 6시간 (app.cache.ttl-minutes). 측정 세션보다 길게 → 예열한 통계가 세션 내내 남는다
+      APP_CACHE_TTLMINUTES: "360"
+
+  chess-api:
+    mem_limit: 1g
+    restart: "no"
+    environment:
+      <<: *measure-jvm
+      # 코멘트 캐시 끔 (테트리스와 같은 방법: 크기 0). 합치기는 기본 켬, S3 체스 세션에서만 $env:CHESS_COALESCE = "false"
+      LIGHT_CACHE_MAXSIZE: "0"
+      LIGHT_CACHE_COALESCE: "${CHESS_COALESCE:-true}"
+      # 통계 캐시 6시간 (stats.cache.ttl)
+      CHESS_STATS_CACHE_TTL: "6h"
